@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HKDSE M1 Differentiation Visualizer · 微積分求導步驟視覺化</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <!-- KaTeX for crisp LaTeX rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg-paper: #F6F3EB;
+      --grid-line: #E5E0D3;
+      --card-bg: #FDFBF7;
+      --ink-primary: #1C1B18;
+      --ink-secondary: #57534E;
+      --rule-blue-bg: #DCE6FF;
+      --rule-pink: #f49cbb;
+      --rule-green: #8DB355;
+      --rule-orange: #F87B1B;
+    }
+
+    /* Make colored Chain Rule terms crisp and bold on white background */
+    .katex span[style*="color"] {
+      font-weight: 700;
+    }
+    .katex .colorbox {
+      border-radius: 3px;
+      padding: 2px 4px !important;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      /* Architectural Engineering Graph Paper Background */
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 24px 24px;
+      background-position: -1px -1px;
+      min-height: 100vh;
+    }
+
+    /* Tactile Architectural Card Style matching reference screenshot */
+    .drafting-card {
+      background-color: var(--card-bg);
+      border: 1.5px solid var(--ink-primary);
+      box-shadow: 3px 3px 0px var(--ink-primary);
+      border-radius: 6px;
+    }
+
+    .drafting-subcard {
+      background-color: #FFFFFF;
+      border: 1.5px solid var(--ink-primary);
+      border-radius: 4px;
+    }
+
+    .drafting-btn {
+      border: 1.5px solid var(--ink-primary);
+      box-shadow: 2px 2px 0px var(--ink-primary);
+      border-radius: 4px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .drafting-btn:hover:not(:disabled) {
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0px var(--ink-primary);
+    }
+
+    .drafting-btn:active:not(:disabled) {
+      transform: translate(1.5px, 1.5px);
+      box-shadow: 0.5px 0.5px 0px var(--ink-primary);
+    }
+
+    .drafting-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Smooth horizontal scroll for wide equations on mobile */
+    .math-scroll-container {
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 6px;
+    }
+
+    .math-scroll-container::-webkit-scrollbar {
+      height: 6px;
+    }
+
+    .math-scroll-container::-webkit-scrollbar-track {
+      background: #EFECE4;
+      border-radius: 3px;
+    }
+
+    .math-scroll-container::-webkit-scrollbar-thumb {
+      background: #BDB6A6;
+      border-radius: 3px;
+    }
+
+    /* KaTeX font sizing & line spacing for clear step alignment */
+    .katex-display {
+      margin: 0.35em 0 !important;
+      text-align: left !important;
+    }
+
+    .katex {
+      font-size: 1.18em;
+    }
+
+    @media (max-width: 640px) {
+      .katex {
+        font-size: 1.02em;
+      }
+    }
+
+    /* Step badge pill */
+    .step-num-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1.5px solid var(--ink-primary);
+      border-radius: 3px;
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { border-color: #1C1B18; }
+      50% { border-color: #1D4ED8; }
+    }
+
+    .analyzing-pulse {
+      animation: pulse-border 1.4s infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-200 selection:text-stone-900">
+
+  <!-- Top Navigation / Header Bar -->
+  <header class="sticky top-0 z-30 bg-[#F6F3EB]/95 backdrop-blur-sm border-b-[1.5px] border-[#1C1B18] px-3 sm:px-6 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-2.5">
+        <div class="bg-[#1C1B18] text-[#FDFBF7] px-2.5 py-1 rounded text-xs sm:text-sm font-bold tracking-wider">
+          HKDSE M1
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-[#1C1B18] leading-tight">
+            Differentiation Step Visualizer <span class="font-medium text-stone-600 hidden sm:inline">· 微積分求導步驟解析</span>
+          </h1>
+          <p class="text-[11px] text-stone-600 sm:hidden">微積分求導步驟解析</p>
+        </div>
+      </div>
+
+      <!-- Right Header Controls -->
+      <div class="flex items-center gap-2">
+        <button id="openRulesModalBtn" type="button" class="drafting-btn bg-white hover:bg-amber-50 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+          <i data-lucide="book-open" class="w-4 h-4 text-amber-700"></i>
+          <span>Basic Rules 參考表</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Container -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+    <!-- Example Selector & Quick Input Bar -->
+    <section class="drafting-card p-3 sm:p-4 mb-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <!-- Built-in M1 Examples -->
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-stone-600 mb-1.5 flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 bg-[#1C1B18]"></span>
+            <span>M1 Examples 課堂例題 (Examples 1–5)</span>
+          </div>
+          <div id="exampleButtonsContainer" class="flex flex-wrap gap-1.5 sm:gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Upload Image / Camera & Custom Equation Triggers -->
+        <div class="flex flex-wrap items-center gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-stone-300">
+          <label for="imageUploadInput" class="drafting-btn bg-[#1C1B18] text-[#FDFBF7] hover:bg-stone-800 px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="camera" class="w-4 h-4 text-amber-300"></i>
+            <span>Upload / Photo 上載或拍攝</span>
+          </label>
+          <input id="imageUploadInput" type="file" accept="image/*" class="hidden" />
+
+          <button id="pasteImageBtn" type="button" class="drafting-btn bg-white hover:bg-amber-50 px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5" title="或直接按 Ctrl+V / Cmd+V 貼上截圖">
+            <i data-lucide="clipboard-paste" class="w-4 h-4 text-blue-700"></i>
+            <span>Paste 貼上圖片 <span class="hidden md:inline text-[11px] font-normal text-stone-500">(Ctrl+V)</span></span>
+          </button>
+
+          <button id="toggleCustomInputBtn" type="button" class="drafting-btn bg-white hover:bg-stone-100 px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+            <i data-lucide="keyboard" class="w-4 h-4 text-stone-700"></i>
+            <span>Type Formula 輸入算式</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Custom Formula Input Drawer with Live Equation Preview -->
+      <div id="customInputDrawer" class="hidden mt-3 pt-3 border-t border-dashed border-stone-400">
+        <form id="customFormulaForm" class="space-y-2.5">
+          <!-- Live Rendered Equation Preview Box -->
+          <div class="bg-white border-[1.5px] border-[#1C1B18] rounded p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="w-full overflow-x-auto">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-stone-500 mb-0.5">Equation Preview · 公式即時預覽</div>
+              <div id="liveEquationPreview" class="min-h-[34px] flex items-center text-base sm:text-lg text-[#1C1B18]"></div>
+            </div>
+            <button type="button" id="reopenKeypadBtn" class="drafting-btn bg-stone-100 hover:bg-amber-100 px-2.5 py-1.5 text-xs font-bold shrink-0 flex items-center gap-1 self-end sm:self-center">
+              <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+              <span>顯示鍵盤 Keypad</span>
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="flex-1">
+              <input
+                id="customFormulaInput"
+                type="text"
+                placeholder="使用下方數學鍵盤輸入，例如：y = \log_{5}(3x-2)^{7}"
+                class="w-full px-3 py-2 text-sm font-mono bg-white border-[1.5px] border-[#1C1B18] rounded focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div class="flex items-end gap-2">
+              <button type="submit" class="drafting-btn bg-blue-700 text-white hover:bg-blue-800 px-4 py-2 text-sm font-semibold w-full sm:w-auto flex items-center justify-center gap-1.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Analyze 開始解析</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Uploaded Image Preview & AI Status Banner -->
+      <div id="imagePreviewBar" class="hidden mt-3 pt-3 border-t border-stone-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-amber-50/70 p-2.5 rounded border border-stone-300">
+        <div class="flex items-center gap-3">
+          <img id="uploadedThumb" src="" alt="Uploaded question" class="w-16 h-16 object-cover rounded border border-[#1C1B18] bg-white" />
+          <div>
+            <div id="aiStatusTitle" class="text-xs sm:text-sm font-bold text-[#1C1B18] flex items-center gap-1.5">
+              <span>已載入題目圖片</span>
+            </div>
+            <p id="aiStatusDesc" class="text-xs text-stone-600 mt-0.5">AI 正在辨識數學算式並套用 M1 法則...</p>
+          </div>
+        </div>
+        <button id="reanalyzeBtn" type="button" class="drafting-btn bg-white px-2.5 py-1.5 text-xs font-semibold hidden">
+          重新辨識 Re-analyze
+        </button>
+      </div>
+    </section>
+
+    <!-- Error / Alert Message Box (No alert() used) -->
+    <div id="messageBanner" class="hidden mb-4 drafting-card bg-red-50 border-red-800 p-3 text-xs sm:text-sm text-red-900 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i data-lucide="alert-circle" class="w-4 h-4 text-red-700 shrink-0"></i>
+        <span id="messageBannerText"></span>
+      </div>
+      <button type="button" onclick="document.getElementById('messageBanner').classList.add('hidden')" class="text-xs font-bold underline px-2 py-1">
+        關閉
+      </button>
+    </div>
+
+    <!-- Main Two-Column Grid (Left: Equation Derivation, Right: Basic Rules Reference) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT COLUMN (8/12): Given Problem + Step-by-Step LaTeX Derivation (with inline Chain Rule y=..., u=...) -->
+      <div class="lg:col-span-8 space-y-4">
+
+        <!-- Problem Statement Card -->
+        <div class="drafting-card p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="step-num-badge bg-amber-300 text-[#1C1B18]">Q</span>
+              <h2 id="problemTitle" class="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#1C1B18]">
+                QUESTION
+              </h2>
+            </div>
+            <span id="problemCategoryTag" class="text-[11px] font-bold px-2 py-0.5 rounded border border-[#1C1B18] bg-stone-100">
+              Product Rule
+            </span>
+          </div>
+
+          <div class="math-scroll-container py-1">
+            <div id="givenEquationDisplay" class="text-base sm:text-lg text-[#1C1B18]"></div>
+          </div>
+        </div>
+
+        <!-- Differentiation Steps Card -->
+        <div id="derivationCard" class="drafting-card p-4 sm:p-5 relative">
+          <!-- Loading Overlay -->
+          <div id="loadingOverlay" class="hidden absolute inset-0 bg-[#FDFBF7]/90 backdrop-blur-[1px] z-10 flex flex-col items-center justify-center rounded-[4px] p-4 text-center">
+            <div class="w-8 h-8 border-[3px] border-[#1C1B18] border-t-blue-700 rounded-full animate-spin mb-2.5"></div>
+            <p class="text-sm font-bold text-[#1C1B18]">正在解析題目並建立求導步驟...</p>
+            <p class="text-xs text-stone-600 mt-1">Applying HKDSE M1 Differentiation Rules</p>
+          </div>
+
+          <!-- Step 1 Header -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-stone-300">
+            <div class="flex items-center gap-2">
+              <span class="step-num-badge bg-[#1C1B18] text-white">1</span>
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-[#1C1B18]">
+                  First Step · Differentiation 求導第一步
+                </h3>
+                <p class="text-xs text-stone-600">
+                  先看清套用公式的結構，再逐項完成所有求導步驟
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Aligned LaTeX Initial Steps + Side-by-Side Chain Rule (y=..., u=...) Panel -->
+          <div id="step1ContentGrid" class="grid grid-cols-1 gap-3 items-stretch">
+            <div class="math-scroll-container bg-white border border-stone-300 rounded p-3 sm:p-4 flex items-center">
+              <div id="initialStepsDisplay" class="w-full"></div>
+            </div>
+
+            <!-- Inline Chain Rule y=..., u=... Note (Shown directly beside steps when Chain Rule is used) -->
+            <div id="inlineChainRuleBox" class="hidden bg-[#FDFBF7] border border-stone-300 rounded p-3 flex flex-col justify-center">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-stone-600 mb-2 pb-1 border-b border-dashed border-stone-300">
+                Chain Rule Substitution
+              </div>
+              <div id="chainSubsContainer" class="space-y-2.5">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Simplify Action Button Bar -->
+          <div class="mt-4 pt-3 border-t border-dashed border-stone-300 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs text-stone-600">
+              <span class="font-semibold text-[#1C1B18]">提示：</span>掌握上方求導結構後，可按右方按鈕學習代數化簡。
+            </div>
+            <button
+              id="toggleSimplifyBtn"
+              type="button"
+              class="drafting-btn bg-amber-300 hover:bg-amber-400 text-[#1C1B18] px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-2"
+            >
+              <i data-lucide="wand-2" class="w-4 h-4"></i>
+              <span id="toggleSimplifyText">Simplify 顯示化簡步驟</span>
+            </button>
+          </div>
+
+          <!-- Collapsible Simplification Section -->
+          <div id="simplifySection" class="hidden mt-4 pt-4 border-t-[1.5px] border-[#1C1B18]">
+            <div class="flex items-center gap-2 mb-2.5">
+              <span class="step-num-badge bg-emerald-700 text-white">2</span>
+              <div>
+                <h4 class="text-sm sm:text-base font-bold text-emerald-900">
+                  Algebraic Simplification · 代數化簡步驟
+                </h4>
+                <p class="text-xs text-stone-600">
+                  展開括號、提取公因式並化為最簡形式
+                </p>
+              </div>
+            </div>
+
+            <div class="math-scroll-container bg-emerald-50/40 border border-emerald-700/40 rounded p-3 sm:p-4">
+              <div id="simplifyStepsDisplay" class="text-[#1C1B18]"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN (4/12): Basic Rules Reference -->
+      <aside class="lg:col-span-4 space-y-4">
+
+        <!-- Basic Rules Used in This Question (From HK M1 Syllabus) -->
+        <div class="drafting-card p-4">
+          <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-stone-300">
+            <div class="flex items-center gap-2">
+              <span class="step-num-badge bg-stone-800 text-white">B</span>
+              <h3 class="text-sm font-bold uppercase tracking-wider text-[#1C1B18]">
+                M1 Basic Rules Used · 本題基本求導公式
+              </h3>
+            </div>
+          </div>
+
+          <div id="basicRulesUsedContainer" class="space-y-2 text-sm">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- Floating Popup Math Keypad (GeoGebra-inspired bottom sheet style) -->
+  <div id="mathKeypadPopup" class="fixed bottom-0 inset-x-0 z-40 hidden bg-[#F1F0F4] border-t-[1.5px] border-[#1C1B18] shadow-[0_-6px_24px_rgba(0,0,0,0.16)] px-2 sm:px-6 pt-2 pb-3 sm:pb-4 select-none">
+    <div class="max-w-3xl mx-auto">
+      <!-- Keypad Header Tabs & Close Button -->
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-keypad-tab="123" class="keypad-tab-btn px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold bg-[#B4B0F5] text-[#1C1B18] transition-colors">
+            123
+          </button>
+          <button type="button" data-keypad-tab="fx" class="keypad-tab-btn px-3.5 py-1 rounded-full text-xs sm:text-sm font-bold text-stone-700 hover:bg-stone-200 transition-colors">
+            f(x)
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] text-stone-500 hidden sm:inline">點擊按鍵輸入數學符號</span>
+          <button type="button" id="closeKeypadPopupBtn" class="px-2.5 py-1 rounded-full bg-white border border-stone-300 hover:bg-stone-200 text-xs font-bold text-stone-700 flex items-center gap-1">
+            <span>收起鍵盤</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 1: 123 (Variables, Powers, Roots, Fractions, Numpad & Operators matching reference screenshot) -->
+      <div id="keypadGrid123" class="grid grid-cols-9 gap-1.5 sm:gap-2">
+        <!-- Left 4 columns: Math symbols -->
+        <button type="button" data-insert="x" class="kp-key italic font-serif">x</button>
+        <button type="button" data-insert="y" class="kp-key italic font-serif">y</button>
+        <button type="button" data-insert="z" class="kp-key italic font-serif">z</button>
+        <button type="button" data-insert="\pi" class="kp-key font-serif">π</button>
+
+        <!-- Right 5 columns: Numbers & Operators -->
+        <button type="button" data-insert="7" class="kp-key">7</button>
+        <button type="button" data-insert="8" class="kp-key">8</button>
+        <button type="button" data-insert="9" class="kp-key">9</button>
+        <button type="button" data-insert=" \cdot " class="kp-key">×</button>
+        <button type="button" data-insert="\frac{}{}" data-offset="-3" class="kp-key">÷</button>
+
+        <!-- Row 2 -->
+        <button type="button" data-insert="^{2}" class="kp-key">□²</button>
+        <button type="button" data-insert="^{}" data-offset="-1" class="kp-key">□ⁿ</button>
+        <button type="button" data-insert="\sqrt{}" data-offset="-1" class="kp-key">√□</button>
+        <button type="button" data-insert="e^{}" data-offset="-1" class="kp-key italic font-serif">eˣ</button>
+
+        <button type="button" data-insert="4" class="kp-key">4</button>
+        <button type="button" data-insert="5" class="kp-key">5</button>
+        <button type="button" data-insert="6" class="kp-key">6</button>
+        <button type="button" data-insert=" + " class="kp-key">+</button>
+        <button type="button" data-insert=" - " class="kp-key">−</button>
+
+        <!-- Row 3 -->
+        <button type="button" data-insert="^{\frac{1}{2}}" class="kp-key text-xs">□<sup>½</sup></button>
+        <button type="button" data-insert="^{-1}" class="kp-key text-xs">□<sup>−1</sup></button>
+        <button type="button" data-insert="\frac{1}{}" data-offset="-1" class="kp-key text-xs">1/□</button>
+        <button type="button" data-insert="\frac{}{}" data-offset="-3" class="kp-key text-xs">a/b</button>
+
+        <button type="button" data-insert="1" class="kp-key">1</button>
+        <button type="button" data-insert="2" class="kp-key">2</button>
+        <button type="button" data-insert="3" class="kp-key">3</button>
+        <button type="button" data-insert=" = " class="kp-key">=</button>
+        <button type="button" data-action="backspace" class="kp-key bg-[#D4D3D8] hover:bg-stone-300">⌫</button>
+
+        <!-- Row 4 -->
+        <button type="button" data-insert="(" class="kp-key">(</button>
+        <button type="button" data-insert=")" class="kp-key">)</button>
+        <button type="button" data-insert="|" class="kp-key">|□|</button>
+        <button type="button" data-action="clear" class="kp-key text-xs font-bold text-red-700">AC</button>
+
+        <button type="button" data-insert="0" class="kp-key">0</button>
+        <button type="button" data-insert="." class="kp-key">.</button>
+        <button type="button" data-action="left" class="kp-key bg-[#D4D3D8] hover:bg-stone-300">‹</button>
+        <button type="button" data-action="right" class="kp-key bg-[#D4D3D8] hover:bg-stone-300">›</button>
+        <button type="button" data-action="submit" class="kp-key bg-[#B4B0F5] hover:bg-indigo-300 font-bold">↵</button>
+      </div>
+
+      <!-- Tab 2: f(x) (Logarithmic, Exponential, Radicals & Functions) -->
+      <div id="keypadGridFx" class="hidden grid grid-cols-4 sm:grid-cols-6 gap-1.5 sm:gap-2">
+        <button type="button" data-insert="\ln()" data-offset="-1" class="kp-key">ln(□)</button>
+        <button type="button" data-insert="\log_{}()" data-offset="-3" class="kp-key">log<sub>a</sub>(□)</button>
+        <button type="button" data-insert="\log()" data-offset="-1" class="kp-key">log(□)</button>
+        <button type="button" data-insert="e^{}" data-offset="-1" class="kp-key">e<sup>□</sup></button>
+        <button type="button" data-insert="a^{}" data-offset="-1" class="kp-key">a<sup>□</sup></button>
+        <button type="button" data-insert="10^{}" data-offset="-1" class="kp-key">10<sup>□</sup></button>
+
+        <button type="button" data-insert="\sqrt{}" data-offset="-1" class="kp-key">√□</button>
+        <button type="button" data-insert="\sqrt[3]{}" data-offset="-1" class="kp-key">∛□</button>
+        <button type="button" data-insert="f(x) = " class="kp-key">f(x)=</button>
+        <button type="button" data-insert="y = " class="kp-key">y=</button>
+        <button type="button" data-action="backspace" class="kp-key bg-[#D4D3D8]">⌫</button>
+        <button type="button" data-action="submit" class="kp-key bg-[#B4B0F5] font-bold">↵</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Full HKDSE M1 Basic Rules Reference (Section 4.1 & 4.4) -->
+  <div id="rulesModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-6">
+    <div class="drafting-card max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-[#1C1B18] text-[#FDFBF7] flex items-center justify-between">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">HKDSE M1 Differentiation Syllabus · 基本求導公式表</h3>
+          <p class="text-[11px] text-stone-300">Section 4.1 Basic Rules & Section 4.4 Exponential / Logarithmic Functions</p>
+        </div>
+        <button id="closeRulesModalBtn" type="button" class="text-white hover:text-amber-300 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto space-y-5 text-sm">
+        <!-- Section 4.1 -->
+        <div>
+          <h4 class="font-bold text-xs uppercase tracking-wider text-stone-600 mb-2 border-b border-stone-300 pb-1">
+            1. Basic Rules of Differentiation (Section 4.1)
+          </h4>
+          <p class="text-xs text-stone-600 mb-2">Let $u=f(x)$ and $v=g(x)$ be differentiable functions of $x$, and $k$ be a constant.</p>
+          <div id="modalBasicRules41" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- Section 4.4 -->
+        <div>
+          <h4 class="font-bold text-xs uppercase tracking-wider text-stone-600 mb-2 border-b border-stone-300 pb-1">
+            2. Exponential & Logarithmic Functions (Section 4.4)
+          </h4>
+          <div id="modalBasicRules44" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- Core Rules Summary -->
+        <div>
+          <h4 class="font-bold text-xs uppercase tracking-wider text-stone-600 mb-2 border-b border-stone-300 pb-1">
+            3. Product, Quotient & Chain Rules (Section 4.2 – 4.3)
+          </h4>
+          <div id="modalCoreRules" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. HKDSE M1 CURRICULUM DATA (Examples 1-5 & Syllabus Reference Rules)
+    // =========================================================================
+    const M1_EXAMPLES = [
+      {
+        id: 'ex1',
+        shortLabel: 'Example 1',
+        badge: 'Product Rule',
+        title: 'Example 1 · Product Rule 積法則',
+        givenLatex: 'y = (x^2+2)(3x^2+2x+1)',
+        lhsLatex: '\\frac{dy}{dx}',
+        rules: [
+          {
+            name: 'Product Rule',
+            zh: '積法則',
+            formula: '\\frac{d}{dx}(uv) = u\\frac{dv}{dx} + v\\frac{du}{dx}',
+            color: '#4158A6'
+          }
+        ],
+        chainSubs: [],
+        basicRulesUsed: [
+          { label: 'Power Rule', latex: '\\frac{d}{dx}(x^n) = nx^{n-1}' },
+          { label: 'Constant Multiple & Sum', latex: '\\frac{d}{dx}(ku) = k\\frac{du}{dx}, \\quad \\frac{d}{dx}(u \\pm v) = \\frac{du}{dx} \\pm \\frac{dv}{dx}' },
+          { label: 'Constant Rule', latex: '\\frac{d}{dx}(k) = 0' }
+        ],
+        initialStepsLatex: [
+          '= (x^2+2)\\colorbox{#DCE6FF}{$\\frac{d}{dx}(3x^2+2x+1)$} + (3x^2+2x+1)\\colorbox{#DCE6FF}{$\\frac{d}{dx}(x^2+2)$}',
+          '= (x^2+2)(\\colorbox{#DCE6FF}{$6x+2$}) + (3x^2+2x+1)(\\colorbox{#DCE6FF}{$2x$})'
+        ],
+        simplifyStepsLatex: [
+          '= 6x^3 + 2x^2 + 12x + 4 + 6x^3 + 4x^2 + 2x',
+          '= 12x^3 + 6x^2 + 14x + 4'
+        ]
+      },
+      {
+        id: 'ex2',
+        shortLabel: 'Example 2',
+        badge: 'Quotient Rule',
+        title: 'Example 2 · Quotient Rule 商法則',
+        givenLatex: 'y = \\frac{2-3x}{2+3x}',
+        lhsLatex: '\\frac{dy}{dx}',
+        rules: [
+          {
+            name: 'Quotient Rule',
+            zh: '商法則',
+            formula: '\\frac{d}{dx}\\left(\\frac{u}{v}\\right) = \\frac{v\\frac{du}{dx} - u\\frac{dv}{dx}}{v^2}',
+            color: '#4158A6'
+          }
+        ],
+        chainSubs: [],
+        basicRulesUsed: [
+          { label: 'Power Rule', latex: '\\frac{d}{dx}(x^n) = nx^{n-1}' },
+          { label: 'Constant Rule', latex: '\\frac{d}{dx}(k) = 0' }
+        ],
+        initialStepsLatex: [
+          '= \\frac{(2+3x)\\colorbox{#DCE6FF}{$\\frac{d}{dx}(2-3x)$} - (2-3x)\\colorbox{#DCE6FF}{$\\frac{d}{dx}(2+3x)$}}{(2+3x)^2}',
+          '= \\frac{(2+3x)(\\colorbox{#DCE6FF}{$-3$}) - (2-3x)(\\colorbox{#DCE6FF}{$3$})}{(2+3x)^2}'
+        ],
+        simplifyStepsLatex: [
+          '= \\frac{-6 - 9x - 6 + 9x}{(2+3x)^2}',
+          '= -\\frac{12}{(2+3x)^2}'
+        ]
+      },
+      {
+        id: 'ex3',
+        shortLabel: 'Example 3',
+        badge: 'Chain Rule',
+        title: 'Example 3 · Chain Rule 連鎖律',
+        givenLatex: 'f(x) = (5x^2-1)\\sqrt{5x^2-1} = (5x^2-1)^{\\frac{3}{2}}',
+        lhsLatex: "f'(x)",
+        rules: [
+          {
+            name: 'Chain Rule',
+            zh: '連鎖律',
+            formula: '\\frac{dy}{dx} = \\frac{dy}{du} \\cdot \\frac{du}{dx}',
+            color: '#f49cbb'
+          }
+        ],
+        chainSubs: [
+          {
+            context: 'Outer & Inner',
+            yLatex: 'y = u^{\\frac{3}{2}}',
+            uLatex: 'u = 5x^2 - 1'
+          }
+        ],
+        basicRulesUsed: [
+          { label: 'Power Rule (Rational Index)', latex: '\\frac{d}{dx}(x^n) = nx^{n-1}' },
+          { label: 'Constant & Difference Rule', latex: '\\frac{d}{dx}(k) = 0, \\quad \\frac{d}{dx}(u - v) = \\frac{du}{dx} - \\frac{dv}{dx}' }
+        ],
+        initialStepsLatex: [
+          '= \\color{#f49cbb}{\\frac{d}{d(5x^2-1)}(5x^2-1)^{\\frac{3}{2}}} \\cdot \\color{#8DB355}{\\frac{d}{dx}(5x^2-1)}',
+          '= \\color{#f49cbb}{\\frac{3}{2}(5x^2-1)^{\\frac{1}{2}}} \\cdot (\\color{#8DB355}{10x})'
+        ],
+        simplifyStepsLatex: [
+          '= 15x(5x^2-1)^{\\frac{1}{2}}'
+        ]
+      },
+      {
+        id: 'ex4',
+        shortLabel: 'Example 4',
+        badge: 'Product + Chain',
+        title: 'Example 4 · Product Rule + Chain Rule 混合運用',
+        givenLatex: 'f(x) = \\frac{x+8}{\\sqrt{4x^2+1}} = (x+8)(4x^2+1)^{-\\frac{1}{2}}',
+        lhsLatex: "f'(x)",
+        rules: [
+          {
+            name: 'Product Rule',
+            zh: '積法則（外層框架）',
+            formula: '\\frac{d}{dx}(uv) = u\\frac{dv}{dx} + v\\frac{du}{dx}',
+            color: '#4158A6'
+          },
+          {
+            name: 'Chain Rule',
+            zh: '連鎖律（內層複合項）',
+            formula: '\\frac{dy}{dx} = \\frac{dy}{du} \\cdot \\frac{du}{dx}',
+            color: '#f49cbb'
+          }
+        ],
+        chainSubs: [
+          {
+            context: 'For (4x² + 1)^(-1/2)',
+            yLatex: 'y = u^{-\\frac{1}{2}}',
+            uLatex: 'u = 4x^2 + 1'
+          }
+        ],
+        basicRulesUsed: [
+          { label: 'Power Rule (Negative & Fractional)', latex: '\\frac{d}{dx}(x^n) = nx^{n-1}' },
+          { label: 'Constant Rule', latex: '\\frac{d}{dx}(k) = 0' }
+        ],
+        initialStepsLatex: [
+          '= (4x^2+1)^{-\\frac{1}{2}}\\left[\\colorbox{#DCE6FF}{$\\frac{d}{dx}(x+8)$}\\right] + (x+8)\\left[\\colorbox{#DCE6FF}{$\\frac{d}{dx}(4x^2+1)^{-\\frac{1}{2}}$}\\right]',
+          '= (4x^2+1)^{-\\frac{1}{2}}(\\colorbox{#DCE6FF}{$1$}) + (x+8)\\left[\\color{#f49cbb}{\\left(-\\frac{1}{2}\\right)(4x^2+1)^{-\\frac{3}{2}}} \\cdot (\\color{#8DB355}{8x})\\right]'
+        ],
+        simplifyStepsLatex: [
+          '= (4x^2+1)^{-\\frac{1}{2}} - (4x^2+32x)(4x^2+1)^{-\\frac{3}{2}}',
+          '= (4x^2+1)^{-\\frac{3}{2}}\\left[(4x^2+1) - (4x^2+32x)\\right]',
+          '= \\frac{1 - 32x}{(4x^2+1)^{\\frac{3}{2}}}'
+        ]
+      },
+      {
+        id: 'ex5',
+        shortLabel: 'Example 5',
+        badge: 'Chain + ln x',
+        title: 'Example 5 · Chain Rule with Natural Logarithm 對數函數連鎖律',
+        givenLatex: 'y = (\\ln x)^3',
+        lhsLatex: '\\frac{dy}{dx}',
+        rules: [
+          {
+            name: 'Chain Rule',
+            zh: '連鎖律',
+            formula: '\\frac{dy}{dx} = \\frac{dy}{du} \\cdot \\frac{du}{dx}',
+            color: '#f49cbb'
+          }
+        ],
+        chainSubs: [
+          {
+            context: 'Outer & Inner',
+            yLatex: 'y = u^3',
+            uLatex: 'u = \\ln x'
+          }
+        ],
+        basicRulesUsed: [
+          { label: 'Power Rule', latex: '\\frac{d}{dx}(x^n) = nx^{n-1}' },
+          { label: 'Logarithmic Rule (Section 4.4)', latex: '\\frac{d}{dx}(\\ln x) = \\frac{1}{x} \\quad (x > 0)' }
+        ],
+        initialStepsLatex: [
+          '= \\color{#f49cbb}{\\frac{d}{d(\\ln x)}(\\ln x)^3} \\cdot \\color{#8DB355}{\\frac{d}{dx}(\\ln x)}',
+          '= \\color{#f49cbb}{3(\\ln x)^2} \\cdot \\left(\\color{#8DB355}{\\frac{1}{x}}\\right)'
+        ],
+        simplifyStepsLatex: [
+          '= \\frac{3(\\ln x)^2}{x}'
+        ]
+      }
+    ];
+
+    const SYLLABUS_REFERENCE = {
+      sec41: [
+        { tag: '(a)', latex: '\\frac{d}{dx}(k) = 0' },
+        { tag: '(b)', latex: '\\frac{d}{dx}(x^n) = nx^{n-1}' },
+        { tag: '(c)', latex: '\\frac{d}{dx}(ku) = k\\frac{du}{dx}' },
+        { tag: '(d)', latex: '\\frac{d}{dx}(u \\pm v) = \\frac{du}{dx} \\pm \\frac{dv}{dx}' }
+      ],
+      sec44: [
+        { tag: '(a)', latex: '\\frac{d}{dx}(e^x) = e^x' },
+        { tag: '(b)', latex: '\\frac{d}{dx}(a^x) = a^x \\ln a \\quad (a>0, a\\neq 1)' },
+        { tag: '(c)', latex: '\\frac{d}{dx}(\\ln x) = \\frac{1}{x} \\quad (x>0)' },
+        { tag: '(d)', latex: '\\frac{d}{dx}(\\log_a x) = \\frac{1}{x \\ln a} \\quad (x>0, a>0, a\\neq 1)' }
+      ],
+      core: [
+        { name: 'Product Rule', latex: '\\frac{d}{dx}(uv) = u\\frac{dv}{dx} + v\\frac{du}{dx}' },
+        { name: 'Quotient Rule', latex: '\\frac{d}{dx}\\left(\\frac{u}{v}\\right) = \\frac{v\\frac{du}{dx} - u\\frac{dv}{dx}}{v^2} \\quad (v\\neq 0)' },
+        { name: 'Chain Rule', latex: '\\frac{dy}{dx} = \\frac{dy}{du} \\cdot \\frac{du}{dx}' }
+      ]
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE & KATEX HELPER
+    // =========================================================================
+    let currentProblem = M1_EXAMPLES[0];
+    let isSimplifyVisible = false;
+    let lastUploadedImageBase64 = null;
+    let lastUploadedImageMime = null;
+
+    function renderKatex(element, latex, displayMode = true) {
+      if (!element) return;
+      try {
+        katex.render(latex, element, {
+          displayMode: displayMode,
+          throwOnError: false,
+          strict: false,
+          trust: true
+        });
+      } catch (err) {
+        element.textContent = latex;
+      }
+    }
+
+    function showErrorMessage(msg) {
+      const banner = document.getElementById('messageBanner');
+      const textEl = document.getElementById('messageBannerText');
+      textEl.textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    function hideErrorMessage() {
+      document.getElementById('messageBanner').classList.add('hidden');
+    }
+    // Strip any accidental \color{...}{...} or \colorbox{...}{...} commands so non-differentiated parts & simplification stay pure black
+    function stripLatexColors(latexStr) {
+      if (!latexStr) return '';
+      let str = String(latexStr);
+      const colorRegex = /\\color\{[^}]+\}\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g;
+      const boxRegex = /\\colorbox\{[^}]+\}\{\$([^$]*)\$\}/g;
+      let prev;
+      do {
+        prev = str;
+        str = str.replace(colorRegex, '$1').replace(boxRegex, '$1');
+      } while (str !== prev);
+      return str;
+    }
+
+    // =========================================================================
+    // 3. UI RENDERING ENGINE
+    // =========================================================================
+    function renderExampleButtons() {
+      const container = document.getElementById('exampleButtonsContainer');
+      container.innerHTML = '';
+
+      M1_EXAMPLES.forEach((ex) => {
+        const isActive = currentProblem.id === ex.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `drafting-btn px-2.5 py-1.5 text-xs font-bold flex items-center gap-1.5 ${
+          isActive
+            ? 'bg-amber-300 text-[#1C1B18]'
+            : 'bg-white text-[#1C1B18] hover:bg-stone-100'
+        }`;
+        btn.innerHTML = `
+          <span>${ex.shortLabel}</span>
+          <span class="text-[10px] font-medium px-1.5 py-0.2 rounded bg-stone-100 border border-stone-400 text-stone-700">${ex.badge}</span>
+        `;
+        btn.addEventListener('click', () => {
+          hideErrorMessage();
+          loadProblemData(ex);
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    function loadProblemData(problem) {
+      currentProblem = problem;
+      isSimplifyVisible = false;
+
+      // Update Example button active states
+      renderExampleButtons();
+
+      // Update Problem Header & Given Equation (Strictly black)
+      document.getElementById('problemTitle').textContent = 'QUESTION';
+      document.getElementById('problemCategoryTag').textContent = (problem.rules || []).map(r => r.name).join(' + ') || 'Differentiation';
+      renderKatex(document.getElementById('givenEquationDisplay'), stripLatexColors(problem.givenLatex), true);
+
+      // Build aligned initial steps LaTeX (LHS strictly black, aligned at '=')
+      const cleanLhs = stripLatexColors(problem.lhsLatex || '\\frac{dy}{dx}');
+      const initialLines = problem.initialStepsLatex.map((line, idx) => {
+        const cleanLine = line.trim().startsWith('=') ? line.trim().substring(1).trim() : line.trim();
+        if (idx === 0) {
+          return `${cleanLhs} &= ${cleanLine}`;
+        }
+        return `&= ${cleanLine}`;
+      });
+      const initialAlignedLatex = `\\begin{aligned}\n${initialLines.join(' \\\\[8pt]\n')}\n\\end{aligned}`;
+      renderKatex(document.getElementById('initialStepsDisplay'), initialAlignedLatex, true);
+
+      // Reset & Build Simplify Section (Hidden by default, ALL BLACK)
+      const simplifySection = document.getElementById('simplifySection');
+      const toggleSimplifyBtn = document.getElementById('toggleSimplifyBtn');
+      const toggleSimplifyText = document.getElementById('toggleSimplifyText');
+
+      simplifySection.classList.add('hidden');
+      toggleSimplifyBtn.classList.remove('bg-emerald-700', 'text-white');
+      toggleSimplifyBtn.classList.add('bg-amber-300', 'text-[#1C1B18]');
+      toggleSimplifyText.textContent = 'Simplify 顯示化簡步驟';
+
+      if (problem.simplifyStepsLatex && problem.simplifyStepsLatex.length > 0) {
+        toggleSimplifyBtn.disabled = false;
+        const simpLines = problem.simplifyStepsLatex.map((line) => {
+          const stripped = stripLatexColors(line);
+          const cleanLine = stripped.trim().startsWith('=') ? stripped.trim().substring(1).trim() : stripped.trim();
+          return `&= ${cleanLine}`;
+        });
+        const simpAlignedLatex = `\\begin{aligned}\n${simpLines.join(' \\\\[8pt]\n')}\n\\end{aligned}`;
+        renderKatex(document.getElementById('simplifyStepsDisplay'), simpAlignedLatex, true);
+      } else {
+        toggleSimplifyBtn.disabled = true;
+        document.getElementById('simplifyStepsDisplay').innerHTML = '<p class="text-xs text-stone-600">此算式已是最簡形式 (Already in simplest form).</p>';
+      }
+
+      // Render Inline Chain Rule Decomposition (y = ... and u = ...) directly beside steps
+      // Supports 2-layer Chain Rule colors: Layer 1 (Pink #f49cbb -> Green #8DB355), Layer 2 (Green #8DB355 -> Orange #F87B1B)
+      const step1ContentGrid = document.getElementById('step1ContentGrid');
+      const inlineChainRuleBox = document.getElementById('inlineChainRuleBox');
+      const chainContainer = document.getElementById('chainSubsContainer');
+      chainContainer.innerHTML = '';
+
+      // Strictly only display Chain Rule Substitution when Chain Rule is actually used
+      const usesChainRule = (problem.rules || []).some(r => /chain/i.test(r.name));
+      const validChainSubs = usesChainRule
+        ? (problem.chainSubs || []).filter(sub => sub.yLatex && !/product|quotient/i.test(sub.context || ''))
+        : [];
+
+      if (validChainSubs.length > 0) {
+        step1ContentGrid.classList.add('md:grid-cols-12');
+        step1ContentGrid.firstElementChild.classList.add('md:col-span-8');
+        inlineChainRuleBox.classList.remove('hidden');
+        inlineChainRuleBox.classList.add('md:col-span-4');
+
+        validChainSubs.forEach((sub, idx) => {
+          const isSecondLayer = idx >= 1;
+          const yColor = isSecondLayer ? '#8DB355' : '#f49cbb';
+          const uColor = isSecondLayer ? '#F87B1B' : '#8DB355';
+          const yBg = isSecondLayer ? 'bg-[#8DB355]/15 border-[#8DB355]/50' : 'bg-[#f49cbb]/20 border-[#f49cbb]/60';
+          const uBg = isSecondLayer ? 'bg-[#F87B1B]/15 border-[#F87B1B]/50' : 'bg-[#8DB355]/15 border-[#8DB355]/50';
+
+          const box = document.createElement('div');
+          box.className = 'space-y-1.5';
+          box.innerHTML = `
+            ${sub.context ? `<div class="text-[11px] font-bold text-stone-500">${sub.context}</div>` : ''}
+            <div class="px-2.5 py-1.5 rounded ${yBg} border overflow-x-auto">
+              <div class="y-slot"></div>
+            </div>
+            <div class="px-2.5 py-1.5 rounded ${uBg} border overflow-x-auto">
+              <div class="u-slot"></div>
+            </div>
+          `;
+          chainContainer.appendChild(box);
+          renderKatex(box.querySelector('.y-slot'), `\\color{${yColor}}{${stripLatexColors(sub.yLatex)}}`, false);
+          renderKatex(box.querySelector('.u-slot'), `\\color{${uColor}}{${stripLatexColors(sub.uLatex)}}`, false);
+        });
+      } else {
+        step1ContentGrid.classList.remove('md:grid-cols-12');
+        step1ContentGrid.firstElementChild.classList.remove('md:col-span-8');
+        inlineChainRuleBox.classList.add('hidden');
+        inlineChainRuleBox.classList.remove('md:col-span-4');
+      }
+
+      // Render Right Sidebar: Basic Rules Used
+      const basicContainer = document.getElementById('basicRulesUsedContainer');
+      basicContainer.innerHTML = '';
+      (problem.basicRulesUsed || []).forEach((br) => {
+        const item = document.createElement('div');
+        item.className = 'drafting-subcard p-2.5 bg-white';
+        item.innerHTML = `
+          <div class="text-[11px] font-bold text-stone-600 mb-1">${br.label}</div>
+          <div class="br-slot math-scroll-container text-xs sm:text-sm"></div>
+        `;
+        basicContainer.appendChild(item);
+        renderKatex(item.querySelector('.br-slot'), stripLatexColors(br.latex), false);
+      });
+    }
+
+    // Populate Modal Reference Rules
+    function renderReferenceModal() {
+      const sec41El = document.getElementById('modalBasicRules41');
+      SYLLABUS_REFERENCE.sec41.forEach((r) => {
+        const div = document.createElement('div');
+        div.className = 'drafting-subcard p-2.5 flex items-center gap-2 bg-white';
+        div.innerHTML = `<span class="text-xs font-bold text-stone-500">${r.tag}</span><div class="slot overflow-x-auto"></div>`;
+        sec41El.appendChild(div);
+        renderKatex(div.querySelector('.slot'), r.latex, false);
+      });
+
+      const sec44El = document.getElementById('modalBasicRules44');
+      SYLLABUS_REFERENCE.sec44.forEach((r) => {
+        const div = document.createElement('div');
+        div.className = 'drafting-subcard p-2.5 flex items-center gap-2 bg-white';
+        div.innerHTML = `<span class="text-xs font-bold text-stone-500">${r.tag}</span><div class="slot overflow-x-auto"></div>`;
+        sec44El.appendChild(div);
+        renderKatex(div.querySelector('.slot'), r.latex, false);
+      });
+
+      const coreEl = document.getElementById('modalCoreRules');
+      SYLLABUS_REFERENCE.core.forEach((r) => {
+        const div = document.createElement('div');
+        div.className = 'drafting-subcard p-2.5 bg-white';
+        div.innerHTML = `<div class="text-xs font-bold text-blue-800 mb-1">${r.name}</div><div class="slot overflow-x-auto"></div>`;
+        coreEl.appendChild(div);
+        renderKatex(div.querySelector('.slot'), r.latex, false);
+      });
+    }
+
+    // =========================================================================
+    // 4. GEMINI AI INTEGRATION (IMAGE RECOGNITION & FORMULA DIFFERENTIATION)
+    // =========================================================================
+    async function fetchWithBackoff(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, options);
+          if (response.ok) {
+            return await response.json();
+          }
+          if (response.status === 429 || response.status >= 500) {
+            if (attempt === maxRetries) {
+              throw new Error(`API request failed with status ${response.status}`);
+            }
+            await new Promise((res) => setTimeout(res, delay));
+            delay *= 2;
+            continue;
+          }
+          const errBody = await response.text();
+          throw new Error(`API error (${response.status}): ${errBody}`);
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise((res) => setTimeout(res, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    async function analyzeWithGemini({ imageBase64 = null, mimeType = null, textFormula = null }) {
+      const loadingOverlay = document.getElementById('loadingOverlay');
+      loadingOverlay.classList.remove('hidden');
+      hideErrorMessage();
+
+      const systemPrompt = `You are a Hong Kong HKDSE Mathematics Extended Part Module 1 (M1) teacher creating step-by-step differentiation solutions for beginners.
+Follow the HKDSE M1 syllabus strictly:
+- Basic Rules (Section 4.1): d/dx(k)=0, d/dx(x^n)=nx^{n-1}, d/dx(ku)=k du/dx, d/dx(u±v)=du/dx±dv/dx.
+- Exponential & Logarithmic Rules (Section 4.4): d/dx(e^x)=e^x, d/dx(a^x)=a^x ln a, d/dx(ln x)=1/x, d/dx(log_a x)=1/(x ln a).
+- Product Rule: d/dx(uv) = u dv/dx + v du/dx
+- Quotient Rule: d/dx(u/v) = (v du/dx - u dv/dx) / v^2
+- Chain Rule: dy/dx = dy/du * du/dx
+
+CRITICAL COLOR-CODING RULES FOR LaTeX (MUST OBEY STRICTLY):
+CRITICAL COLOR-CODING & HIGHLIGHT RULES FOR LaTeX (MUST OBEY STRICTLY):
+1. Use valid KaTeX syntax ONLY.
+2. GOLDEN RULE — UNCHANGED / UNDIFFERENTIATED EXPRESSIONS MUST ALWAYS BE PURE BLACK WITHOUT HIGHLIGHT:
+   - givenLatex MUST have NO \\color or \\colorbox commands (pure black).
+   - lhsLatex (e.g. \\frac{dy}{dx} or f'(x)) MUST have NO \\color or \\colorbox commands (pure black).
+   - simplifyStepsLatex MUST have NO \\color or \\colorbox commands (100% pure black).
+   - In initialStepsLatex, EVERY expression that has NOT been differentiated MUST REMAIN PURE BLACK!
+3. PRODUCT & QUOTIENT RULES — LIGHT BLUE BACKGROUND HIGHLIGHT (\\colorbox{#DCE6FF}{$...$}):
+   - When Layer 1 uses Product Rule or Quotient Rule, keep ALL text in black, and wrap ONLY the differentiation operators/terms in a light blue background highlight: \\colorbox{#DCE6FF}{$...$} (NOTE: inside \\colorbox, math MUST be wrapped in $...$).
+   - Line 2 (Evaluating each highlighted term — CRITICAL FOR MIXED RULES):
+     * Check EACH term independently!
+     * If a term does NOT require Chain Rule (e.g., \\frac{d}{dx}(8x^3) -> 24x^2, or \\frac{d}{dx}(x+8) -> 1): YOU MUST STILL WRAP ITS EVALUATED DERIVATIVE IN \\colorbox{#DCE6FF}{$...$}! Never leave a direct derivative unhighlighted on Line 2!
+     * If a term DOES require Chain Rule (e.g., \\frac{d}{dx}((\\ln x+1)^2)): remove the blue highlight for ONLY that term and color its Chain Rule derivative text using PINK (#f49cbb), GREEN (#8DB355), and ORANGE (#F87B1B).
+     * Mixed Quotient + Chain Rule example (y = \\frac{8x^3}{(\\ln x+1)^2}):
+       Line 1: "= \\frac{(\\ln x+1)^2 \\colorbox{#DCE6FF}{$\\frac{d}{dx}(8x^3)$} - (8x^3)\\colorbox{#DCE6FF}{$\\frac{d}{dx}((\\ln x+1)^2)$}}{((\\ln x+1)^2)^2}"
+       Line 2: "= \\frac{(\\ln x+1)^2(\\colorbox{#DCE6FF}{$24x^2$}) - (8x^3)\\left(\\color{#f49cbb}{2(\\ln x+1)} \\cdot \\color{#8DB355}{\\frac{1}{x}}\\right)}{(\\ln x+1)^4}"
+4. SINGLE-LAYER & TWO-LAYER (NESTED) CHAIN RULE TEXT COLORS:
+   - Single-layer Chain Rule:
+     * Outer derivative dy/du = PINK (\\color{#f49cbb}{...})
+     * Inner derivative du/dx = GREEN (\\color{#8DB355}{...})
+   - Two-layer (nested) Chain Rule (e.g. y = e^{3\\log_5(x-1)} or y = \\log_5(3x-2)^7):
+     * Layer 1 outer derivative = PINK (\\color{#f49cbb}{...})
+     * Layer 2 middle derivative = GREEN (\\color{#8DB355}{...})
+     * Layer 3 innermost derivative = ORANGE (\\color{#F87B1B}{...})
+     * Example for y = e^{3\\log_5(x-1)}:
+       Line 1: "= \\color{#f49cbb}{\\frac{d}{d(3\\log_5(x-1))}(e^{3\\log_5(x-1)})} \\cdot \\color{#8DB355}{\\frac{d}{dx}(3\\log_5(x-1))}"
+       Line 2: "= \\color{#f49cbb}{e^{3\\log_5(x-1)}} \\cdot \\left[3 \\cdot \\color{#8DB355}{\\frac{d}{d(x-1)}(\\log_5(x-1))} \\cdot \\color{#F87B1B}{\\frac{d}{dx}(x-1)}\\right]"
+       Line 3: "= \\color{#f49cbb}{e^{3\\log_5(x-1)}} \\cdot \\left[3 \\cdot \\color{#8DB355}{\\frac{1}{(x-1)\\ln 5}} \\cdot (\\color{#F87B1B}{1})\\right]"
+5. COMPLETE ALL DIFFERENTIATION IN STEP 1 (initialStepsLatex) — CRITICAL:
+   - initialStepsLatex MUST continue line-by-line (2, 3, or 4 lines, each starting with "=") until EVERY SINGLE \\frac{d}{dx}, \\frac{d}{du}, and \\frac{d}{dv} operator is completely differentiated!
+   - NEVER leave an un-evaluated \\frac{d}{dx}(...) at the end of initialStepsLatex!
+   - NEVER put differentiation steps inside simplifyStepsLatex!
+   - Do NOT perform algebraic simplification inside initialStepsLatex.
+6. simplifyStepsLatex MUST contain 1 to 4 strings, each starting with "=", showing ONLY pure algebraic simplification (combining fractions, multiplying constants, expanding brackets) to the final answer (NO \\color or \\colorbox tags, NO \\frac{d}{dx}).
+7. chainSubs RULE (CRITICAL):
+   - ONLY populate chainSubs when "Chain Rule" is actually used!
+   - If the problem ONLY uses Product Rule or Quotient Rule WITHOUT Chain Rule (e.g., y = (x + 1/x)\\ln x), chainSubs MUST BE AN EMPTY ARRAY []! NEVER put Product Rule u and v into chainSubs!
+   - When Chain Rule IS used, populate chainSubs with { context, yLatex, uLatex } (for 2-layer chain rules, provide two items in chainSubs: Layer 1 substitution y=... & u=..., and Layer 2 substitution u=... & v=...).`;
+
+      const userPromptText = textFormula
+        ? `Differentiate the following function with respect to x: ${textFormula}. Follow all HKDSE M1 rules and color-coding instructions.`
+        : `Read the differentiation problem from this image and differentiate it with respect to x following all HKDSE M1 rules and color-coding instructions.`;
+
+      const parts = [{ text: userPromptText }];
+      if (imageBase64 && mimeType) {
+        parts.push({
+          inlineData: {
+            mimeType: mimeType,
+            data: imageBase64
+          }
+        });
+      }
+
+      const payload = {
+        contents: [{ role: 'user', parts: parts }],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING', description: 'Short bilingual title, e.g. AI Solved · Chain Rule 連鎖律' },
+              givenLatex: { type: 'STRING', description: 'Original function in LaTeX, e.g. y = (2x+1)^4 or f(x) = ...' },
+              lhsLatex: { type: 'STRING', description: 'Left-hand side derivative notation, e.g. \\frac{dy}{dx} or f\'(x)' },
+              rules: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    name: { type: 'STRING', description: 'Product Rule, Quotient Rule, or Chain Rule' },
+                    zh: { type: 'STRING', description: 'Traditional Chinese name e.g. 積法則 / 商法則 / 連鎖律' },
+                    formula: { type: 'STRING', description: 'LaTeX formula of the rule' }
+                  },
+                  required: ['name', 'zh', 'formula']
+                }
+              },
+              chainSubs: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    context: { type: 'STRING', description: 'Label e.g. Outer & Inner Functions' },
+                    yLatex: { type: 'STRING', description: 'e.g. y = u^4' },
+                    uLatex: { type: 'STRING', description: 'e.g. u = 2x + 1' }
+                  },
+                  required: ['context', 'yLatex', 'uLatex']
+                }
+              },
+              basicRulesUsed: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    label: { type: 'STRING', description: 'Name of M1 basic rule used' },
+                    latex: { type: 'STRING', description: 'LaTeX formula from M1 syllabus' }
+                  },
+                  required: ['label', 'latex']
+                }
+              },
+              initialStepsLatex: {
+                type: 'ARRAY',
+                items: { type: 'STRING' },
+                description: 'Exactly 2 LaTeX lines starting with = showing unsimplified differentiation with color codes'
+              },
+              simplifyStepsLatex: {
+                type: 'ARRAY',
+                items: { type: 'STRING' },
+                description: 'LaTeX lines starting with = showing algebraic simplification steps'
+              }
+            },
+            required: ['title', 'givenLatex', 'lhsLatex', 'rules', 'chainSubs', 'basicRulesUsed', 'initialStepsLatex', 'simplifyStepsLatex']
+          }
+        }
+      };
+
+      const apiKey = '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+      try {
+        const result = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new Error('未能從 AI 取得有效回應，請重試或檢查圖片清晰度。');
+        }
+
+        const parsed = JSON.parse(rawText);
+        parsed.id = 'custom-' + Date.now();
+        loadProblemData(parsed);
+
+        if (imageBase64) {
+          document.getElementById('aiStatusTitle').textContent = '圖片辨識成功 · AI Analysis Complete';
+          document.getElementById('aiStatusDesc').textContent = '';
+          document.getElementById('aiStatusDesc').classList.add('hidden');
+        }
+      } catch (err) {
+        showErrorMessage('辨識或計算時發生錯誤：' + (err.message || '請稍後再試。'));
+        if (imageBase64) {
+          document.getElementById('aiStatusTitle').textContent = '辨識未完成';
+          document.getElementById('aiStatusDesc').classList.remove('hidden');
+          document.getElementById('aiStatusDesc').textContent = '請點擊「重新辨識」或上載更清晰的題目圖片。';
+        }
+      } finally {
+        loadingOverlay.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 5. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      // Initialize Lucide Icons
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+
+      // Render Reference Modal Content
+      renderReferenceModal();
+
+      // Style & Wire Floating Popup Math Keypad
+      const keypadStyle = document.createElement('style');
+      keypadStyle.textContent = `
+        .kp-key {
+          background-color: #FFFFFF;
+          color: #1C1B18;
+          border: 1px solid #D6D3CD;
+          border-radius: 6px;
+          height: 40px;
+          font-size: 15px;
+          font-weight: 500;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 1px 1px rgba(0,0,0,0.08);
+          transition: background-color 0.1s ease, transform 0.08s ease;
+          cursor: pointer;
+        }
+        .kp-key:hover { background-color: #FEF3C7; }
+        .kp-key:active { transform: scale(0.96); background-color: #FDE68A; }
+      `;
+      document.head.appendChild(keypadStyle);
+
+      const formulaInput = document.getElementById('customFormulaInput');
+      const livePreviewEl = document.getElementById('liveEquationPreview');
+      const keypadPopup = document.getElementById('mathKeypadPopup');
+
+      function updateLiveEquationPreview() {
+        const raw = formulaInput.value.trim();
+        if (!raw) {
+          livePreviewEl.innerHTML = '<span class="text-xs text-stone-400 italic">輸入算式後會在此即時顯示數學公式...</span>';
+          return;
+        }
+        renderKatex(livePreviewEl, raw, false);
+      }
+      updateLiveEquationPreview();
+      formulaInput.addEventListener('input', updateLiveEquationPreview);
+
+      // Keypad Tabs Switching (123 vs f(x))
+      document.querySelectorAll('.keypad-tab-btn').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          const target = tabBtn.getAttribute('data-keypad-tab');
+          document.querySelectorAll('.keypad-tab-btn').forEach((b) => {
+            b.classList.remove('bg-[#B4B0F5]', 'text-[#1C1B18]');
+            b.classList.add('text-stone-700');
+          });
+          tabBtn.classList.add('bg-[#B4B0F5]', 'text-[#1C1B18]');
+          tabBtn.classList.remove('text-stone-700');
+
+          if (target === '123') {
+            document.getElementById('keypadGrid123').classList.remove('hidden');
+            document.getElementById('keypadGridFx').classList.add('hidden');
+          } else {
+            document.getElementById('keypadGrid123').classList.add('hidden');
+            document.getElementById('keypadGridFx').classList.remove('hidden');
+          }
+        });
+      });
+
+      // Keypad Key Actions
+      document.querySelectorAll('#mathKeypadPopup .kp-key').forEach((kBtn) => {
+        kBtn.addEventListener('click', () => {
+          formulaInput.focus();
+          const start = formulaInput.selectionStart ?? formulaInput.value.length;
+          const end = formulaInput.selectionEnd ?? formulaInput.value.length;
+          const val = formulaInput.value;
+          const action = kBtn.getAttribute('data-action');
+          const insertText = kBtn.getAttribute('data-insert');
+          const offset = parseInt(kBtn.getAttribute('data-offset') || '0', 10);
+
+          if (action === 'clear') {
+            formulaInput.value = '';
+            updateLiveEquationPreview();
+            return;
+          }
+          if (action === 'backspace') {
+            if (start !== end) {
+              formulaInput.value = val.slice(0, start) + val.slice(end);
+              formulaInput.setSelectionRange(start, start);
+            } else if (start > 0) {
+              formulaInput.value = val.slice(0, start - 1) + val.slice(end);
+              formulaInput.setSelectionRange(start - 1, start - 1);
+            }
+            updateLiveEquationPreview();
+            return;
+          }
+          if (action === 'left') {
+            const pos = Math.max(0, start - 1);
+            formulaInput.setSelectionRange(pos, pos);
+            return;
+          }
+          if (action === 'right') {
+            const pos = Math.min(val.length, end + 1);
+            formulaInput.setSelectionRange(pos, pos);
+            return;
+          }
+          if (action === 'submit') {
+            keypadPopup.classList.add('hidden');
+            document.getElementById('customFormulaForm').requestSubmit();
+            return;
+          }
+
+          if (insertText !== null) {
+            formulaInput.value = val.slice(0, start) + insertText + val.slice(end);
+            const newPos = start + insertText.length + offset;
+            formulaInput.setSelectionRange(newPos, newPos);
+            updateLiveEquationPreview();
+          }
+        });
+      });
+
+      document.getElementById('closeKeypadPopupBtn').addEventListener('click', () => {
+        keypadPopup.classList.add('hidden');
+      });
+
+      document.getElementById('reopenKeypadBtn').addEventListener('click', () => {
+        keypadPopup.classList.remove('hidden');
+        formulaInput.focus();
+      });
+
+      // Load Example 1 initially
+      loadProblemData(M1_EXAMPLES[0]);
+
+      // Toggle Simplify Steps Button
+      document.getElementById('toggleSimplifyBtn').addEventListener('click', () => {
+        isSimplifyVisible = !isSimplifyVisible;
+        const section = document.getElementById('simplifySection');
+        const btn = document.getElementById('toggleSimplifyBtn');
+        const textEl = document.getElementById('toggleSimplifyText');
+
+        if (isSimplifyVisible) {
+          section.classList.remove('hidden');
+          btn.classList.remove('bg-amber-300', 'text-[#1C1B18]');
+          btn.classList.add('bg-emerald-700', 'text-white');
+          textEl.textContent = 'Hide Simplify 隱藏化簡步驟';
+        } else {
+          section.classList.add('hidden');
+          btn.classList.remove('bg-emerald-700', 'text-white');
+          btn.classList.add('bg-amber-300', 'text-[#1C1B18]');
+          textEl.textContent = 'Simplify 顯示化簡步驟';
+        }
+      });
+
+      // Toggle Custom Formula Input Drawer & Popup Keypad
+      document.getElementById('toggleCustomInputBtn').addEventListener('click', () => {
+        const drawer = document.getElementById('customInputDrawer');
+        drawer.classList.toggle('hidden');
+        if (!drawer.classList.contains('hidden')) {
+          keypadPopup.classList.remove('hidden');
+          document.getElementById('customFormulaInput').focus();
+        } else {
+          keypadPopup.classList.add('hidden');
+        }
+      });
+
+      // Handle Custom Formula Submission
+      document.getElementById('customFormulaForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('customFormulaInput').value.trim();
+        if (!val) {
+          showErrorMessage('請輸入要微分的數學函數，例如：y = (3x+1)^4');
+          return;
+        }
+        keypadPopup.classList.add('hidden');
+        document.getElementById('imagePreviewBar').classList.add('hidden');
+        analyzeWithGemini({ textFormula: val });
+      });
+
+      // Handle Image Upload / Camera Capture & Clipboard Paste
+      const imageUploadInput = document.getElementById('imageUploadInput');
+      const reanalyzeBtn = document.getElementById('reanalyzeBtn');
+      const pasteImageBtn = document.getElementById('pasteImageBtn');
+
+      function processImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showErrorMessage('請提供有效的圖片檔案（PNG / JPG / 截圖）。');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const dataUrl = event.target.result;
+          const base64Data = dataUrl.split(',')[1];
+          const mimeType = file.type || 'image/jpeg';
+
+          lastUploadedImageBase64 = base64Data;
+          lastUploadedImageMime = mimeType;
+
+          // Show preview bar
+          const previewBar = document.getElementById('imagePreviewBar');
+          const statusDesc = document.getElementById('aiStatusDesc');
+          document.getElementById('uploadedThumb').src = dataUrl;
+          document.getElementById('aiStatusTitle').textContent = '正在辨識圖片算式...';
+          statusDesc.classList.remove('hidden');
+          statusDesc.textContent = '請稍候，AI 正在分析圖片中的微分題目...';
+          reanalyzeBtn.classList.remove('hidden');
+          previewBar.classList.remove('hidden');
+
+          analyzeWithGemini({ imageBase64: base64Data, mimeType: mimeType });
+        };
+        reader.readAsDataURL(file);
+      }
+
+      imageUploadInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        processImageFile(file);
+        e.target.value = '';
+      });
+
+      // Global Ctrl+V / Cmd+V Paste Listener
+      document.addEventListener('paste', (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.indexOf('image') !== -1) {
+            const blob = items[i].getAsFile();
+            if (blob) {
+              e.preventDefault();
+              processImageFile(blob);
+              break;
+            }
+          }
+        }
+      });
+
+      // Explicit Paste Button (for iPad / Touch devices or mouse click)
+      pasteImageBtn.addEventListener('click', async () => {
+        hideErrorMessage();
+        if (!navigator.clipboard || !navigator.clipboard.read) {
+          showErrorMessage('你的瀏覽器不支援按鈕直接讀取剪貼簿，請直接按鍵盤 Ctrl+V（Mac/iPad 按 Cmd+V）貼上圖片。');
+          return;
+        }
+        try {
+          const clipboardItems = await navigator.clipboard.read();
+          let foundImage = false;
+          for (const item of clipboardItems) {
+            const imageType = item.types.find((t) => t.startsWith('image/'));
+            if (imageType) {
+              const blob = await item.getType(imageType);
+              processImageFile(blob);
+              foundImage = true;
+              break;
+            }
+          }
+          if (!foundImage) {
+            showErrorMessage('剪貼簿中找不到圖片！請先截圖或複製題目圖片，再按「Paste 貼上圖片」或 Ctrl+V / Cmd+V。');
+          }
+        } catch (err) {
+          showErrorMessage('請直接按鍵盤 Ctrl+V（Mac / iPad 按 Cmd+V）貼上截圖。');
+        }
+      });
+
+      reanalyzeBtn.addEventListener('click', () => {
+        if (lastUploadedImageBase64 && lastUploadedImageMime) {
+          document.getElementById('aiStatusTitle').textContent = '正在重新辨識圖片...';
+          analyzeWithGemini({
+            imageBase64: lastUploadedImageBase64,
+            mimeType: lastUploadedImageMime
+          });
+        }
+      });
+
+      // Basic Rules Modal Open/Close
+      const rulesModal = document.getElementById('rulesModal');
+      document.getElementById('openRulesModalBtn').addEventListener('click', () => {
+        rulesModal.classList.remove('hidden');
+      });
+      document.getElementById('closeRulesModalBtn').addEventListener('click', () => {
+        rulesModal.classList.add('hidden');
+      });
+      rulesModal.addEventListener('click', (e) => {
+        if (e.target === rulesModal) {
+          rulesModal.classList.add('hidden');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
